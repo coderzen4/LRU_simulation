@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LRU Page Replacement Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="bg-orb orb1"></div>
+<div class="bg-orb orb2"></div>
+<div class="bg-orb orb3"></div>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 48 48" width="52" height="52">
+        <defs>
+          <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#c4b5fd"/>
+            <stop offset="1" stop-color="#7c3aed"/>
+          </linearGradient>
+        </defs>
+        <rect x="3" y="3" width="42" height="42" rx="12" fill="url(#lg)"/>
+        <rect x="11" y="12" width="26" height="6" rx="2" fill="#fff" opacity=".95"/>
+        <rect x="11" y="21" width="26" height="6" rx="2" fill="#fff" opacity=".7"/>
+        <rect x="11" y="30" width="26" height="6" rx="2" fill="#fff" opacity=".4"/>
+      </svg>
+    </div>
+    <div>
+      <h1>LRU Page Replacement Simulator</h1>
+      <p>Enter a reference string and the number of frames. Watch memory change request by request, and see the page faults and hit ratio.</p>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- Introduction -->
+  <section class="card">
+    <h2><span class="dot"></span>About LRU (Least Recently Used)</h2>
+    <p class="lead">
+      Physical memory is split into frames, and a process only keeps some of its pages in them. When a requested page is
+      missing, a <b>page fault</b> occurs. If every frame is full, the operating system has to evict one page.
+      <b>LRU</b> evicts the page that has gone unused for the longest time, because recently used pages are likely to be used again soon.
+    </p>
+    <div class="concepts">
+      <div class="concept hit-c">
+        <h3>Hit</h3>
+        <p>The page is already in a frame. Its last-used time is refreshed.</p>
+      </div>
+      <div class="concept fault-c">
+        <h3>Page fault</h3>
+        <p>The page is not in memory, so it must be loaded into a frame.</p>
+      </div>
+      <div class="concept rep-c">
+        <h3>Replacement</h3>
+        <p>With all frames full, the least recently used page is removed.</p>
+      </div>
+      <div class="concept ratio-c">
+        <h3>Ratios</h3>
+        <p>Hit ratio = hits ÷ total. Fault ratio = faults ÷ total.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Input -->
+  <section class="card">
+    <h2><span class="dot"></span>Input</h2>
+    <label class="field-label" for="refStr">Reference string (separate pages with spaces or commas)</label>
+    <input type="text" id="refStr" class="big-input" placeholder="e.g. 7 0 1 2 0 3 0 4 2 3 0 3 2">
+
+    <div class="controls">
+      <label class="frames-label">Number of frames
+        <input type="number" id="frames" min="1" max="10" value="3">
+      </label>
+      <button class="btn primary" onclick="run()">Run LRU</button>
+      <button class="btn ghost" onclick="toggleExplain()">Explain step by step</button>
+      <button class="btn ghost" onclick="loadSample()">Load sample</button>
+      <button class="btn ghost" onclick="randomInput()">Random input</button>
+      <button class="btn danger" onclick="resetAll()">Reset</button>
+    </div>
+    <p class="error" id="msg" role="alert"></p>
+    <p class="hint">Change the string or the frame count and press Run LRU again to try different inputs.</p>
+  </section>
+
+  <div id="results" class="hidden">
+
+    <!-- Live visualizer -->
+    <section class="card">
+      <h2><span class="dot"></span>Live Memory View</h2>
+      <div class="viz-head">
+        <div>
+          <div class="viz-title" id="vizTitle"></div>
+          <div class="viz-sub" id="vizSub"></div>
+        </div>
+        <span class="badge" id="vizBadge"></span>
+      </div>
+
+      <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+
+      <div class="viz-frames" id="vizFrames"></div>
+
+      <div class="viz-log" id="vizLog"></div>
+
+      <div class="player">
+        <button class="btn ghost" id="btnFirst" onclick="goFirst()">⏮ Start</button>
+        <button class="btn ghost" id="btnPrev" onclick="goPrev()">◀ Prev</button>
+        <button class="btn primary" id="btnPlay" onclick="togglePlay()">▶ Play</button>
+        <button class="btn ghost" id="btnNext" onclick="goNext()">Next ▶</button>
+        <button class="btn ghost" id="btnLast" onclick="goLast()">End ⏭</button>
+      </div>
+    </section>
+
+    <!-- Table -->
+    <section class="card">
+      <h2><span class="dot"></span>Simulation Table</h2>
+      <div class="tablewrap" id="simTable"></div>
+      <div class="legend">
+        <span><i class="sw fault"></i>Page fault</span>
+        <span><i class="sw hit"></i>Hit</span>
+        <span><i class="sw new"></i>Page just loaded</span>
+        <span><i class="sw lru">▲</i>Least recently used (next victim)</span>
+      </div>
+    </section>
+
+    <!-- Result -->
+    <section class="card">
+      <h2><span class="dot"></span>Result</h2>
+      <div class="result-grid">
+        <div class="ring-wrap">
+          <div class="ring" id="ring"><div class="ring-inner"><b id="ringPct"></b><span>Hit ratio</span></div></div>
+        </div>
+        <div class="stats" id="stats"></div>
+      </div>
+      <div class="formula" id="formulas"></div>
+    </section>
+  </div>
+
+  <!-- Explanation -->
+  <section class="card hidden" id="explainCard">
+    <h2><span class="dot"></span>Step-by-step Explanation</h2>
+    <div id="explainBody"></div>
+  </section>
+
+</main>
+
+<footer>LRU Page Replacement Simulation · Operating Systems</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
